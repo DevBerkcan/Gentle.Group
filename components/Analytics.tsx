@@ -5,37 +5,35 @@ import { useEffect, useState } from 'react'
 
 // Analytics IDs
 const GTM_ID = 'GTM-NVTSGS3W'
-const GA4_ID = 'G-XXXXXXXXXX' // Deine GA4 Measurement ID
-const META_PIXEL_ID = 'XXXXXXXXXX' // Deine Meta Pixel ID
-const CLARITY_ID = 'u84uptwjim' // Deine Microsoft Clarity ID
+const GA4_ID: string = 'G-XXXXXXXXXX' // Deine GA4 Measurement ID
+const META_PIXEL_ID: string = 'XXXXXXXXXX' // Deine Meta Pixel ID
+const CLARITY_ID = 'zpa0ndk1m6' // Deine Microsoft Clarity ID
 
 export default function Analytics() {
-  const [hasConsent, setHasConsent] = useState(false)
+  const [analytics, setAnalytics] = useState(false)
+  const [marketing, setMarketing] = useState(false)
 
   useEffect(() => {
-    // Prüfen ob Consent bereits gegeben wurde
-    const consent = localStorage.getItem('cookie-consent')
-    if (consent === 'accepted') {
-      setHasConsent(true)
-    }
-
-    // Event Listener für Cookie Consent
     const handleConsent = () => {
-      const consent = localStorage.getItem('cookie-consent')
-      if (consent === 'accepted') {
-        setHasConsent(true)
-      }
+      let prefs = { analytics: false, marketing: false }
+      try {
+        const saved = JSON.parse(localStorage.getItem('cookie-preferences') || '{}')
+        prefs = { analytics: saved.analytics === true, marketing: saved.marketing === true }
+      } catch {}
+      setAnalytics(prefs.analytics)
+      setMarketing(prefs.marketing)
     }
-
+    handleConsent()
     window.addEventListener('cookie-consent-given', handleConsent)
     return () => window.removeEventListener('cookie-consent-given', handleConsent)
   }, [])
 
   // Nur Analytics laden wenn Consent gegeben wurde
-  if (!hasConsent) return null
+  if (!analytics && !marketing) return null
 
   return (
     <>
+      {analytics && (<>
       {/* Google Tag Manager */}
       <Script id="google-tag-manager" strategy="afterInteractive">
         {`
@@ -47,6 +45,7 @@ export default function Analytics() {
         `}
       </Script>
 
+      {GA4_ID !== 'G-XXXXXXXXXX' && (<>
       {/* Google Analytics 4 */}
       <Script
         src={`https://www.googletagmanager.com/gtag/js?id=${GA4_ID}`}
@@ -60,7 +59,10 @@ export default function Analytics() {
           gtag('config', '${GA4_ID}');
         `}
       </Script>
+      </>)}
 
+      </>)}
+      {marketing && META_PIXEL_ID !== 'XXXXXXXXXX' && (<>
       {/* Meta Pixel (Facebook/Instagram) */}
       <Script id="meta-pixel" strategy="afterInteractive">
         {`
@@ -86,16 +88,20 @@ export default function Analytics() {
         />
       </noscript>
 
+      </>)}
+      {analytics && (<>
       {/* Microsoft Clarity */}
       <Script id="microsoft-clarity" strategy="afterInteractive">
         {`
           (function(c,l,a,r,i,t,y){
             c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
+            c[a]('consentv2', {ad_Storage: 'denied', analytics_Storage: 'granted'});
             t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;
             y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
           })(window, document, "clarity", "script", "${CLARITY_ID}");
         `}
       </Script>
+      </>)}
     </>
   )
 }
