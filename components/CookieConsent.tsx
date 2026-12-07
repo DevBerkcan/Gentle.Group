@@ -54,15 +54,32 @@ export default function CookieConsent() {
   }, [])
 
   const saveConsent = (prefs: CookiePreferences) => {
+    let previous = DEFAULT_PREFERENCES
+    try {
+      previous = JSON.parse(localStorage.getItem('cookie-preferences') || 'null') || DEFAULT_PREFERENCES
+    } catch {}
     localStorage.setItem('cookie-preferences', JSON.stringify(prefs))
 
     if (prefs.analytics || prefs.marketing) {
       localStorage.setItem('cookie-consent', 'accepted')
-      window.dispatchEvent(new Event('cookie-consent-given'))
     } else {
       localStorage.setItem('cookie-consent', 'declined')
     }
 
+    if ((previous.analytics && !prefs.analytics) || (previous.marketing && !prefs.marketing)) {
+      if (!prefs.analytics) {
+        const clarity = (window as Window & { clarity?: (...args: unknown[]) => void }).clarity
+        clarity?.('consentv2', { ad_Storage: 'denied', analytics_Storage: 'denied' })
+        for (const name of ['_clck', '_clsk']) {
+          for (const domain of ['', window.location.hostname, '.gentlegroup.de']) {
+            document.cookie = name + '=; Max-Age=0; path=/' + (domain ? '; domain=' + domain : '')
+          }
+        }
+      }
+      window.location.reload()
+      return
+    }
+    window.dispatchEvent(new Event('cookie-consent-given'))
     setIsVisible(false)
     setShowDetails(false)
   }
